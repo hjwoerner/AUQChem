@@ -1,0 +1,56 @@
+# Fork only: keep the 'euler' branch on the newest upstream AUQChem release (fedefirefox/AUQChem).
+# Weekly, or by hand from the Actions tab. The fork's commits are rebased onto the release, upstream's own checks and
+# self-tests run, and only if all pass is 'euler' updated and tagged vX.Y.Z-euler. A conflict or a failed check
+# leaves 'euler' untouched and opens (or updates) one issue labelled upstream-sync. Scheduled runs in a fork start only
+# after Actions are enabled in the fork, and scheduled runs read this file from the default branch (set it to 'euler').
+name: sync-upstream
+on:
+  schedule:
+    - cron: "41 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Upstream release tag (empty = newest vX.Y.Z)"
+        required: false
+permissions:
+  contents: write
+  issues: write
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+jobs:
+  sync:
+    if: github.repository != 'fedefirefox/AUQChem'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: euler
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Python packages for the self-tests
+        run: python3 -m pip install --quiet numpy scipy h5py matplotlib pillow
+      - name: Rebase onto the upstream release, check, publish
+        id: sync
+        env:
+          AUQ_PY: python3
+          TAG: ${{ inputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          bash .github/scripts/sync_upstream.sh --push ${TAG:+--tag "$TAG"}
+      - name: Open or update the upstream-sync issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATUS: ${{ steps.sync.outputs.status }}
+          UP: ${{ steps.sync.outputs.upstream_tag }}
+          BASE: ${{ steps.sync.outputs.base_tag }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create upstream-sync --color D93F0B --description "upstream AUQChem sync needs a person" 2>/dev/null || true
+          body=$(printf 'The weekly sync could not move `euler` from upstream %s to %s: **%s**.\n\n`euler` was left unchanged, so members keep the last good version.\n\n- conflict: rebase locally (`git rebase refs/upstream-tags/%s` after `git fetch upstream "+refs/tags/*:refs/upstream-tags/*"`), resolve, run `tests/run_all.sh`, push.\n- checks-failed: see the log; fix on `euler`, then re-run this workflow.\n\nRun: %s\n' "${BASE:-?}" "${UP:-?}" "${STATUS:-setup error}" "${UP:-<tag>}" "$RUN")
+          n=$(gh issue list --label upstream-sync --state open --json number --jq '.[0].number')
+          if [ -n "$n" ]; then gh issue comment "$n" --body "$body"; else gh issue create --title "Upstream sync to ${UP:-new release} needs attention" --label upstream-sync --body "$body"; fi
