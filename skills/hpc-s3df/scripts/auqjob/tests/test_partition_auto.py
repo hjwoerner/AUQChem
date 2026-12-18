@@ -92,5 +92,34 @@ class TestGuardPartitionAuto(AutoBase):
             self.assertEqual(self.job(k)["partition"], "partB")
 
 
+class TestWaitOkExtra(AutoBase):
+    REASON = "ReqNodeNotAvail, UnavailableNodes:eu-a2p-[001,103]"
+
+    def released_then_reason(self, conf_extra=""):
+        write(os.path.join(self.gdir, "guard.conf"), GUARD_AUTO + conf_extra)
+        self.add_job("5000", cpus=16, prio=0, reason="JobHeldUser", comment=self.tag(r="none"), name="exa-val")
+        guard.cycle(self.gctx())
+        self.assertNotEqual(self.job("5000")["prio"], 0)
+        self.ctl("advance", 2000)                                            # > BLOCKED_GRACE_S and STALE_S
+        self.ctl("set", "5000", "reason=" + self.REASON)
+        return guard.cycle(self.gctx())
+
+    def test_default_treats_reqnodenotavail_as_blocked(self):
+        self.released_then_reason()
+        self.assertEqual(self.job("5000")["prio"], 0)                        # re-held (S3DF behaviour, unchanged)
+        self.assertIn("WARN avoid id=5000", self.glog())
+
+    def test_wait_ok_extra_keeps_job_queued(self):
+        rep = self.released_then_reason("WAIT_OK_EXTRA=ReqNodeNotAvail\n")
+        self.assertNotEqual(self.job("5000")["prio"], 0)                     # still released, just waiting
+        self.assertNotIn("WARN avoid", self.glog())
+        self.assertEqual(rep["pools"]["acctA"]["committed"], 16)             # its cores stay counted
+
+    def test_key_is_known(self):
+        write(os.path.join(self.gdir, "guard.conf"), GUARD_AUTO + "WAIT_OK_EXTRA=ReqNodeNotAvail\n")
+        c, errors, warnings, _ = guard.read_config(self.gdir)
+        self.assertEqual((errors, warnings), ([], []))
+        self.assertEqual(c.list("WAIT_OK_EXTRA"), ["ReqNodeNotAvail"])
+
 if __name__ == "__main__":
     unittest.main()

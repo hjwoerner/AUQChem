@@ -42,6 +42,7 @@ PREFER_RESTART_rerun=<facility-account>@<partition-a> <account>@<partition-b> <a
 # unknown pending reasons after STALE_S. wait-ok reasons (Dependency, BeginTime, JobArrayTaskLimit, Priority,
 # Resources) are never stale.
 BLOCKED_GRACE_S=120
+# WAIT_OK_EXTRA=ReqNodeNotAvail  # reason prefixes that only mean 'queued' on this site (ETH Euler): never re-held
 STALE_S=900
 AVOID_S=3600
 FULL_S=1800

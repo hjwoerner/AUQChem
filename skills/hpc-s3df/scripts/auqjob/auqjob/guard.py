@@ -45,7 +45,7 @@ DEAD = ("DependencyNeverSatisfied",)
 LIST_KEYS = ("FIRST", "KEEP", "CLEAR_AVOID")
 KNOWN = re.compile(r"^(ASSOCS|CAP_PCT|NIGHT_PCT|NIGHT_START|NIGHT_END|INTERVAL|MANAGED|MANAGED_DIRS|"
                    r"IGNORE_PREFIXES|TRAJ_SHARE|TRAJ_NAME|FIRST_FILE|KEEP_FILE|STALE_S|BLOCKED_GRACE_S|AVOID_S|"
-                   r"FULL_S|REQUEUE_OVERCAP|ROUTE_NONE_TO_PREEMPT|MAX_RELEASE|ALERT_FAILS|"
+                   r"FULL_S|REQUEUE_OVERCAP|ROUTE_NONE_TO_PREEMPT|MAX_RELEASE|ALERT_FAILS|WAIT_OK_EXTRA|"
                    r"(PCT|BASE|CAP|PREFER|PREFER_RESTART|BUDGET|CLASS_SHARE|PREEMPT_MODE|QOS|RESTART|PRIO)_.+)$")
 
 
@@ -325,11 +325,13 @@ def keep_active(line):
     return True
 
 
-def reason_class(reason):
+def reason_class(reason, extra_ok=()):
+    """dead | wait-ok | blocked | other. extra_ok = guard.conf WAIT_OK_EXTRA: reason prefixes that are a normal wait on
+    this site (Euler: 'ReqNodeNotAvail, UnavailableNodes:...' while a job just queues), never re-held or avoided."""
     r = (reason or "").strip()
     if r in DEAD:
         return "dead"
-    if r in WAIT_OK:
+    if r in WAIT_OK or any(r.startswith(x) for x in extra_ok):
         return "wait-ok"
     if BLOCKED.match(r):
         return "blocked"
@@ -440,7 +442,7 @@ def cycle(ctx, explain=None):
     stale_s = c.f("STALE_S", 900)
     for i, t in list(st["released"].items()):
         j = pend[i]
-        rc = reason_class(j["reason"])
+        rc = reason_class(j["reason"], c.list("WAIT_OK_EXTRA"))
         age = now - t
         why(i, "released %.0f s ago, pending reason %s (%s)" % (age, j["reason"], rc))
         if rc == "wait-ok":
@@ -476,7 +478,8 @@ def cycle(ctx, explain=None):
             cls_use[(p, j["jprio"])] = cls_use.get((p, j["jprio"]), 0) + j["cpus"]
             if c.get("TRAJ_NAME") and j["name"].startswith(c["TRAJ_NAME"]):
                 cls_use[(p, "traj")] = cls_use.get((p, "traj"), 0) + j["cpus"]
-        elif j["id"] in st["released"] and reason_class(j["reason"]) != "dead" and j["reason"] not in NOT_COMMITTED:
+        elif j["id"] in st["released"] and reason_class(j["reason"], c.list("WAIT_OK_EXTRA")) != "dead" and \
+                j["reason"] not in NOT_COMMITTED:
             comm[p] += j["cpus"]
             cls_use[(p, j["jprio"])] = cls_use.get((p, j["jprio"]), 0) + j["cpus"]
     first = [v.split()[0] for v in c.get("FIRST", []) if v.split()]

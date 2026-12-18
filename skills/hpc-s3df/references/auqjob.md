@@ -83,7 +83,8 @@ every cycle: `ASSOCS`, `CAP_PCT`, `NIGHT_PCT`, `NIGHT_START`, `NIGHT_END`, `PCT_
 `MANAGED_DIRS`, `IGNORE_PREFIXES`, `PREEMPT_MODE_<assoc>`, `QOS_<assoc>`, `PREFER_RESTART_<none|resume|rerun>`,
 `PREFER_<name prefix>` (legacy override), `PREFER_default`, `BUDGET_<project>=<assoc>:<cores> ...`,
 `CLASS_SHARE_<prio>`, `TRAJ_SHARE` + `TRAJ_NAME` (legacy), `RESTART_<prefix>`/`PRIO_<prefix>` (untagged legacy jobs;
-default restart=none), `BLOCKED_GRACE_S` (120), `STALE_S` (900), `AVOID_S` (3600), `FULL_S` (1800),
+default restart=none), `BLOCKED_GRACE_S` (120), `WAIT_OK_EXTRA` (reason prefixes that are a normal wait on this site, never
+re-held or avoided; ETH Euler: `ReqNodeNotAvail`), `STALE_S` (900), `AVOID_S` (3600), `FULL_S` (1800),
 `REQUEUE_OVERCAP` (yes), `ROUTE_NONE_TO_PREEMPT` (no; logged when used), `MAX_RELEASE`, `ALERT_FAILS` (3),
 `FIRST_FILE`/`KEEP_FILE` (legacy id lists). Drop-ins `overrides.d/*.conf` (written by the CLI): `FIRST=<id>`,
 `KEEP=<id> [until <file> <text>]`, `CLEAR_AVOID=<id|*>`, or any key above (later files win). A legacy `core_cap.conf`
