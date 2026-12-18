@@ -84,6 +84,9 @@ def parse_squeue_line(line, site):
     acct = j["account"]
     if site.get("SQUEUE_ACCOUNT", "assoc") != "assoc":
         acct = acct.split("@")[0]
+    if site.get("SQUEUE_ACCOUNT", "assoc") == "share":
+        # Euler maps -A <share> to '<class>/<share>' (normal/es_x, bigmem/es_x): key the job by the share
+        acct = acct.rsplit("/", 1)[-1]
     # PARTITION_MODE=auto (e.g. ETH Euler): the partition follows the wall time, the share belongs to the account
     j["assoc"] = siteconf.assoc_key(acct, "" if site.partition_auto() else j["partition"], j["qos"])
     j["tag"] = parse_tag(j["comment"])
@@ -337,8 +340,10 @@ class Shim(object):
         qos = qos or self.assoc_qos(assoc, extra)
         base = assoc.split("^")[0]
         sc_acct = base if self.site.get("SCONTROL_ACCOUNT", "assoc") == "assoc" else acct
+        # PARTITION_MODE=auto (ETH Euler): Slurm derives the QOS from the account and refuses QOS updates
+        set_qos = not self.site.partition_auto()
         args = ["update", "JobId=%s" % job["id"]] + (["Partition=%s" % part] if part else []) + \
-            ["Account=%s" % sc_acct, "QOS=%s" % qos]
+            ["Account=%s" % sc_acct] + (["QOS=%s" % qos] if set_qos else [])
         if part and part != job.get("partition") and MEM_TAG.search(job.get("features") or ""):
             args.append("Features=%s" % strip_mem(job["features"]))
         r = self.act("scontrol", args, "auqjob move %s %s" % (job["id"], assoc), why)
@@ -353,7 +358,8 @@ class Shim(object):
             self.log("WARN", "MOVE-NOT-APPLIED", id=job["id"], to=assoc, got="gone")
             return False
         g = got[0]
-        if not (siteconf.assoc_matches(base, g["assoc"]) and (not part or g["partition"] == part) and g["qos"] == qos):
+        if not (siteconf.assoc_matches(base, g["assoc"]) and (not part or g["partition"] == part) and
+                (not set_qos or g["qos"] == qos)):
             self.log("WARN", "MOVE-NOT-APPLIED", id=job["id"], to=assoc,
                      got="%s|%s|%s" % (g["assoc"], g["partition"], g["qos"]))
             return False

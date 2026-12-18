@@ -121,5 +121,35 @@ class TestWaitOkExtra(AutoBase):
         self.assertEqual((errors, warnings), ([], []))
         self.assertEqual(c.list("WAIT_OK_EXTRA"), ["ReqNodeNotAvail"])
 
+
+class TestEulerShareAccount(AutoBase):
+    """ETH Euler: -A es_x shows as account 'normal/es_x' (or bigmem/es_x), QOS 'es_x/normal/4'; QOS updates refused."""
+    site_conf = SITE_AUTO.replace("SQUEUE_ACCOUNT=plain", "SQUEUE_ACCOUNT=share")
+
+    def test_jobs_keyed_by_share(self):
+        self.add_job("6000", account="normal/acctA", partition="normal.4h", qos="acctA/normal/4")
+        self.add_job("6001", account="bigmem/acctA", partition="bigmem.24h", qos="acctA/bigmem/4")
+        jobs = {j["id"]: j for j in self.shim().squeue()}
+        for k in ("6000", "6001"):
+            self.assertTrue(siteconf.assoc_matches("acctA", jobs[k]["assoc"]), jobs[k]["assoc"])
+
+    def test_guard_releases_in_place_without_update(self):
+        self.add_job("6100", cpus=1, prio=0, reason="JobHeldUser", account="normal/acctA", partition="normal.4h",
+                     qos="acctA/normal/4", comment=self.tag(r="none"), name="exa-val")
+        rep = guard.cycle(self.gctx())
+        self.assertEqual(rep["released_now"], 1)
+        self.assertNotEqual(self.job("6100")["prio"], 0)
+        calls = [c for c in self.mstate()["calls"] if c[1] == "scontrol" and "update" in c]
+        self.assertEqual(calls, [])
+
+    def test_move_sends_no_qos_in_auto_mode(self):
+        self.add_job("6200", cpus=1, prio=0, reason="JobHeldUser", account="normal/acctB", partition="normal.4h",
+                     qos="acctB/normal/4")
+        j = [x for x in self.shim().squeue() if x["id"] == "6200"][0]
+        self.shim().move(j, "acctA", why="test")
+        upd = [c for c in self.mstate()["calls"] if c[1] == "scontrol" and "update" in c][-1]
+        self.assertIn("Account=acctA", upd)
+        self.assertFalse(any(str(a).startswith("QOS=") for a in upd), upd)
+
 if __name__ == "__main__":
     unittest.main()

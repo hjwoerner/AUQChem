@@ -23,7 +23,8 @@ DEFAULTS = {
     "PY": "",
     "DEFAULT_ASSOC": "",
     "SCONTROL_ACCOUNT": "assoc",          # assoc: scontrol Account=<account>@<partition>; plain: Account=<account>
-    "SQUEUE_ACCOUNT": "assoc",            # assoc: squeue %a already shows <account>@<partition>; plain: %a = account
+    "SQUEUE_ACCOUNT": "assoc",            # assoc: squeue %a already shows <account>@<partition>; plain: %a = account;
+                                          # share: %a = <class>/<share> (ETH Euler: normal/es_x) -> <share>
     "CMDNOW_EXPIRE_H": "24",
     "SLURM_MODE": "",                     # force local|ssh|relay|mock (else detected)
     "TIME_FACTOR": "1.5",
