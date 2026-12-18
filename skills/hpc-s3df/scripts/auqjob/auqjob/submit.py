@@ -331,7 +331,7 @@ def _submit(project_dir, man, st, units, o, site, shim, log):
         args = ["--parsable"]
         if hold:
             args.append("--hold")
-        args += ["-J", name, "-A", acct, "-p", part]
+        args += ["-J", name, "-A", acct] + (["-p", part] if part else [])
         if qos and qos != "normal":
             args.append("--qos=%s" % qos)
         args += ["-c", str(st.cpus)]

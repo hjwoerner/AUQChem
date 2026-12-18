@@ -63,7 +63,10 @@ config/stages.ini ─> auqjob submit ─> shim ─> Slurm ─> auqjob guard (ser
 **site.conf** (`$AUQ_SITE_CONF` or `$AUQ_HOME/site.conf`; [template](../scripts/auqjob/templates/site.conf.example)):
 `SLURM_BIN`, `LOGIN_NODES`, `SSH_OPTS`, `PY`, `SLURM_MODE`, `RELAY_HINT`, `MAX_ARRAY_INDEX` (MaxArraySize - 1),
 `MAX_TIME_DEFAULT`, `MAX_TIME_<partition>`, `TIME_FACTOR` (1.5), `FEATURE_MEM_<partition>`, `DEFAULT_ASSOC`,
-`SCONTROL_ACCOUNT`/`SQUEUE_ACCOUNT` (`assoc` = accounts named `<account>@<partition>`), `QOS_<assoc>`,
+`SCONTROL_ACCOUNT`/`SQUEUE_ACCOUNT` (`assoc` = accounts named `<account>@<partition>`), `PARTITION_MODE`
+(`explicit` default; `auto` on sites whose scheduler picks the partition from the wall time, such as ETH Euler: an
+association is then the bare `<account>`, sbatch gets no `-p`, the guard keeps one pool per account across partitions,
+moves set no `Partition=`; `<account>@<partition>` still forces a partition), `QOS_<assoc>`,
 `PARTITION_<assoc>`, `SBATCH_ACCOUNT_<assoc>`, `PREEMPT_MODE_<assoc>` (cancel|requeue|suspend|off), `EXPORT_SCRUB`,
 `POLL_MAX_S` (270), `CMDNOW_EXPIRE_H` (24), `STALE_SNAPSHOT_H` (6).
 

@@ -84,7 +84,8 @@ def parse_squeue_line(line, site):
     acct = j["account"]
     if site.get("SQUEUE_ACCOUNT", "assoc") != "assoc":
         acct = acct.split("@")[0]
-    j["assoc"] = siteconf.assoc_key(acct, j["partition"], j["qos"])
+    # PARTITION_MODE=auto (e.g. ETH Euler): the partition follows the wall time, the share belongs to the account
+    j["assoc"] = siteconf.assoc_key(acct, "" if site.partition_auto() else j["partition"], j["qos"])
     j["tag"] = parse_tag(j["comment"])
     j["workdir"] = os.path.realpath(j["workdir"]) if j["workdir"] else ""
     if j["comment"] == "(null)":
@@ -336,8 +337,9 @@ class Shim(object):
         qos = qos or self.assoc_qos(assoc, extra)
         base = assoc.split("^")[0]
         sc_acct = base if self.site.get("SCONTROL_ACCOUNT", "assoc") == "assoc" else acct
-        args = ["update", "JobId=%s" % job["id"], "Partition=%s" % part, "Account=%s" % sc_acct, "QOS=%s" % qos]
-        if part != job.get("partition") and MEM_TAG.search(job.get("features") or ""):
+        args = ["update", "JobId=%s" % job["id"]] + (["Partition=%s" % part] if part else []) + \
+            ["Account=%s" % sc_acct, "QOS=%s" % qos]
+        if part and part != job.get("partition") and MEM_TAG.search(job.get("features") or ""):
             args.append("Features=%s" % strip_mem(job["features"]))
         r = self.act("scontrol", args, "auqjob move %s %s" % (job["id"], assoc), why)
         if r.dry or r.relayed:
@@ -351,7 +353,7 @@ class Shim(object):
             self.log("WARN", "MOVE-NOT-APPLIED", id=job["id"], to=assoc, got="gone")
             return False
         g = got[0]
-        if not (siteconf.assoc_matches(base, g["assoc"]) and g["partition"] == part and g["qos"] == qos):
+        if not (siteconf.assoc_matches(base, g["assoc"]) and (not part or g["partition"] == part) and g["qos"] == qos):
             self.log("WARN", "MOVE-NOT-APPLIED", id=job["id"], to=assoc,
                      got="%s|%s|%s" % (g["assoc"], g["partition"], g["qos"]))
             return False

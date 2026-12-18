@@ -29,7 +29,10 @@ DEFAULTS = {
     "TIME_FACTOR": "1.5",
     "STALE_SNAPSHOT_H": "6",
     "RELAY_HINT": "on a Slurm login node: cd <project>; ./commandNOW.sh",
+    "PARTITION_MODE": "explicit",         # explicit: '<account>@<partition>' pools; auto: the scheduler picks the
+                                          # partition (e.g. from the wall time) and pools are per account
 }
+VALID_PARTITION_MODE = ("explicit", "auto")
 VALID_PREEMPT = ("cancel", "requeue", "suspend", "off", "none")
 
 
@@ -83,6 +86,10 @@ class Site(object):
             v = self.get("PREEMPT_MODE_%s" % assoc.split("^")[0])
         return (v or "off").lower()
 
+    def partition_auto(self):
+        """PARTITION_MODE=auto: jobs are keyed by account only; sbatch gets -p only when an association names one."""
+        return (self.get("PARTITION_MODE", "explicit") or "explicit").lower() == "auto"
+
     def scrub(self):
         return self.list("EXPORT_SCRUB")
 
@@ -104,6 +111,9 @@ def load(path=None):
             site.errors.append("%s=%s: use one of %s" % (k, v, "|".join(VALID_PREEMPT)))
         if k.startswith("MAX_TIME_") and util.slurm_seconds(v) is None:
             site.errors.append("%s=%s: not a Slurm time" % (k, v))
+    if (site.values.get("PARTITION_MODE") or "explicit").lower() not in VALID_PARTITION_MODE:
+        site.errors.append("PARTITION_MODE=%s: use one of %s" % (site.values.get("PARTITION_MODE"),
+                                                                  "|".join(VALID_PARTITION_MODE)))
     if not re.match(r"^\d+$", site.values.get("MAX_ARRAY_INDEX", "")):
         site.errors.append("MAX_ARRAY_INDEX must be an integer")
     return site
